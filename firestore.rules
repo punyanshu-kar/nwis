@@ -1,0 +1,523 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: wells
+// Document ID: {wellId} (e.g. 'NHK-102', 'NHK-121', 'MRN-40')
+// Fields:
+//   - id: string (optional, 1-64 chars) - Well identifier
+//   - name: string (optional, 1-64 chars) - Display name
+//   - code: string (optional, 1-32 chars) - Official well code (e.g. W001)
+//   - field: string (optional, 1-64 chars) - Oil field (e.g. Naharkatia, Moran)
+//   - lat: number (optional, -90 to 90) - Surface latitude
+//   - lng: number (optional, -180 to 180) - Surface longitude
+//   - type: string (optional, 1-64 chars) - Classification (e.g. Development)
+//   - profile: string (optional, 1-64 chars) - Trajectory profile
+//   - maxInclination: number (optional, 0 to 90) - Maximum angle in degrees
+//   - kbElevation: number (optional, -500 to 10000) - Kelly Bushing elevation
+//   - rig: string (optional, 1-64 chars) - Operating rig
+//   - spudDate: string (optional, 1-32 chars) - Spud date (YYYY-MM-DD)
+//   - completionDate: string (optional, 1-32 chars) - Completion date
+//   - totalDepth: number (optional, 0 to 15000) - Total depth (m)
+//   - targetDepth: number (optional, 0 to 15000) - Target depth (m)
+//   - currentDepth: number (optional, 0 to 15000) - Current bit depth (m)
+//   - status: string (optional, 1-32 chars) - drilling, completed, suspended
+//   - formation: string (optional, 1-64 chars) - Current geological formation
+//   - totalDays: number (optional, 0 to 5000) - Cumulative drilling days
+//   - totalNptHours: number (optional, 0 to 50000) - Non-productive time (hrs)
+//   - nEvents: number (optional, 0 to 500) - Total incident count
+//   - score: number (optional, 0 to 100) - Health / operational index score
+//   - scoreBadge: string (optional, 1-32 chars) - Rating badge
+//   - scoreClass: string (optional, 1-32 chars) - Rating CSS class
+//   - formations: list (optional, max 50 items) - Stratigraphic tops list
+//   - casings: list (optional, max 30 items) - Installed casing strings
+//   - mudPrograms: list (optional, max 30 items) - Mud intervals
+//   - problems: list (optional, max 100 items) - Historical problems
+//   - telemetry: map (optional) - Real-time sensor snapshot
+//   - updatedAt: string or timestamp (optional)
+//   - operator: string (optional, 1-64 chars)
+//
+// Collection: drilling_events
+// Document ID: {eventId} (e.g. 'EV-W001-01')
+// Fields:
+//   - id, event_id: string (optional, 1-64 chars)
+//   - well_id, wellId, wellCode, wellName, field: string (optional, 1-64 chars)
+//   - type, event_type: string (optional, 1-64 chars)
+//   - severity: string (optional, 1-32 chars) - critical, high, medium, low
+//   - title: string (optional, 1-256 chars)
+//   - description, cause, mitigation, lesson, lessonLearned, lesson_learned: string (optional, max 3000 chars)
+//   - depth, depth_m: number (optional, 0 to 15000)
+//   - formation: string (optional, 1-64 chars)
+//   - nptHours, npt_hours: number (optional, 0 to 10000)
+//   - mudWeight, mud_weight_ppg: number (optional, 0 to 30)
+//   - date, event_date: string (optional, 1-32 chars)
+//   - keyMetric, key_metric: string (optional, 0-64 chars)
+//   - keyMetricValue, key_metric_value: number or string (optional, max 64 chars)
+//   - acknowledged: bool (optional)
+//   - timestamp, updatedAt: string or timestamp (optional)
+//
+// Collection: alerts
+// Document ID: {alertId} (e.g. 'EV-W020-04', 'ALERT-121')
+// Fields:
+//   - id, wellId, wellCode, wellName, field, type, severity: string (optional, 1-64 chars)
+//   - title: string (optional, 1-256 chars)
+//   - description, cause, mitigation, lesson: string (optional, max 3000 chars)
+//   - depth, nptHours, mudWeight: number (optional)
+//   - formation: string (optional, 1-64 chars)
+//   - date, timestamp, acknowledgedAt, updatedAt: string or timestamp (optional)
+//   - acknowledged: bool (optional)
+//   - operatorNote: string (optional, max 1000 chars)
+//   - source, status: string (optional, 1-64 chars)
+//
+// Collection: documents
+// Document ID: {docId} (e.g. 'DOC-105-DDR15', 'DOC-121-WCR')
+// Fields:
+//   - id, file, type, well, field, status, uploadDate: string (optional, 1-256 chars)
+//   - rawText: string (optional, max 500000 chars) - Extracted document text
+//   - entities, extractedData: map (optional)
+//   - confidence: number (optional, 0-100)
+//   - approvedBy: string (optional, 0-100 chars)
+//   - approvedAt, createdAt, updatedAt: string or timestamp (optional)
+//   - notes: string (optional, max 2000 chars)
+//
+// Collection: well_plans / plans
+// Document ID: {planId} (e.g. 'PLAN-01')
+// Fields:
+//   - id, wellName, basin, targetFormation, wellType, profile, status, author: string (optional, 1-128 chars)
+//   - lat: number (optional, -90 to 90)
+//   - lng: number (optional, -180 to 180)
+//   - plannedDepthM: number (optional, 0 to 15000)
+//   - riskScore: number (optional, 0 to 10)
+//   - riskRating: string (optional, 1-32 chars)
+//   - nearestOffsets, collisionWarnings, depletionWarnings, stratigraphy, casingProgram, mudProgram: list (optional)
+//   - createdAt, updatedAt: string or timestamp (optional)
+//   - notes: string (optional, max 2000 chars)
+//
+// Collection: knowledge_entries
+// Document ID: {entryId}
+// Fields:
+//   - id, title, category, formation, topic, source, wellId, author: string (optional, 1-256 chars)
+//   - content: string (optional, max 50000 chars)
+//   - summary: string (optional, max 5000 chars)
+//   - tags: list (optional, max 30 items)
+//   - createdAt, updatedAt: string or timestamp (optional)
+//
+// Collection: telemetry_logs
+// Document ID: {logId}
+// Fields:
+//   - id, wellId, activeFormation: string (optional, 1-64 chars)
+//   - bitDepth, rop, wob, rpm, torque, spp, mudWeight, ecd, totalGas, flowIn, flowOut, pitVolume: number (optional)
+//   - anomalies: list (optional, max 50 items)
+//   - lookAheadAlert: map (optional)
+//   - timestamp, createdAt: string or timestamp (optional)
+//
+// Collection: settings
+// Document ID: {settingId} (e.g. 'control_room_preferences')
+// Fields:
+//   - telemetryRate: number (optional, 0.1 to 60)
+//   - units: string (optional, 1-32 chars)
+//   - audioAlert, autoScan: bool (optional)
+//   - mapTheme, theme, operatorId: string (optional, 1-64 chars)
+//   - updatedAt: string or timestamp (optional)
+//
+// Collection: system_health
+// Document ID: {healthId} (e.g. 'ping')
+// Fields:
+//   - status, timestamp, platform, service: string (optional, 1-64 chars)
+//   - uptime: number (optional, >= 0)
+//   - updatedAt: string or timestamp (optional)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(field, minVal, maxVal) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is number &&
+              request.resource.data[field] >= minVal &&
+              request.resource.data[field] <= maxVal);
+    }
+
+    function isValidOptionalBool(field) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is bool);
+    }
+
+    function isValidOptionalList(field, maxSize) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is list &&
+              request.resource.data[field].size() <= maxSize);
+    }
+
+    function isValidOptionalMap(field) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is map);
+    }
+
+    function isValidOptionalDate(field) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is timestamp ||
+              (request.resource.data[field] is string && request.resource.data[field].size() <= 64));
+    }
+
+    function isValidOptionalMetric(field) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is number ||
+              (request.resource.data[field] is string && request.resource.data[field].size() <= 64));
+    }
+
+    // ===============================================================
+    // Domain Validators (Applied on BOTH create and update)
+    // ===============================================================
+
+    function isValidWell(data) {
+      return data.keys().hasOnly([
+        'id', 'code', 'name', 'field', 'lat', 'lng', 'type', 'profile',
+        'maxInclination', 'kbElevation', 'rig', 'spudDate', 'completionDate',
+        'totalDepth', 'targetDepth', 'currentDepth', 'status', 'formation',
+        'totalDays', 'totalNptHours', 'nEvents', 'score', 'scoreBadge',
+        'scoreClass', 'formations', 'casings', 'mudPrograms', 'problems',
+        'telemetry', 'updatedAt', 'operator'
+      ]) &&
+      isValidOptionalString('id', 1, 64) &&
+      isValidOptionalString('code', 1, 32) &&
+      isValidOptionalString('name', 1, 64) &&
+      isValidOptionalString('field', 1, 64) &&
+      isValidOptionalNumber('lat', -90, 90) &&
+      isValidOptionalNumber('lng', -180, 180) &&
+      isValidOptionalString('type', 1, 64) &&
+      isValidOptionalString('profile', 1, 64) &&
+      isValidOptionalNumber('maxInclination', 0, 90) &&
+      isValidOptionalNumber('kbElevation', -500, 10000) &&
+      isValidOptionalString('rig', 1, 64) &&
+      isValidOptionalString('spudDate', 1, 32) &&
+      isValidOptionalString('completionDate', 1, 32) &&
+      isValidOptionalNumber('totalDepth', 0, 15000) &&
+      isValidOptionalNumber('targetDepth', 0, 15000) &&
+      isValidOptionalNumber('currentDepth', 0, 15000) &&
+      isValidOptionalString('status', 1, 32) &&
+      isValidOptionalString('formation', 1, 64) &&
+      isValidOptionalNumber('totalDays', 0, 5000) &&
+      isValidOptionalNumber('totalNptHours', 0, 50000) &&
+      isValidOptionalNumber('nEvents', 0, 500) &&
+      isValidOptionalNumber('score', 0, 100) &&
+      isValidOptionalString('scoreBadge', 1, 32) &&
+      isValidOptionalString('scoreClass', 1, 32) &&
+      isValidOptionalList('formations', 50) &&
+      isValidOptionalList('casings', 30) &&
+      isValidOptionalList('mudPrograms', 30) &&
+      isValidOptionalList('problems', 100) &&
+      isValidOptionalMap('telemetry') &&
+      isValidOptionalDate('updatedAt');
+    }
+
+    function isValidDrillingEvent(data) {
+      return data.keys().hasOnly([
+        'id', 'event_id', 'well_id', 'wellId', 'wellCode', 'wellName', 'field',
+        'event_type', 'type', 'severity', 'title', 'description', 'depth', 'depth_m',
+        'formation', 'cause', 'mitigation', 'lesson', 'lessonLearned', 'lesson_learned',
+        'nptHours', 'npt_hours', 'mudWeight', 'mud_weight_ppg', 'date', 'event_date',
+        'keyMetric', 'key_metric', 'keyMetricValue', 'key_metric_value',
+        'acknowledged', 'timestamp', 'updatedAt'
+      ]) &&
+      isValidOptionalString('id', 1, 64) &&
+      isValidOptionalString('event_id', 1, 64) &&
+      isValidOptionalString('well_id', 1, 32) &&
+      isValidOptionalString('wellId', 1, 64) &&
+      isValidOptionalString('wellName', 1, 64) &&
+      isValidOptionalString('field', 1, 64) &&
+      isValidOptionalString('type', 1, 64) &&
+      isValidOptionalString('event_type', 1, 64) &&
+      isValidOptionalString('severity', 1, 32) &&
+      isValidOptionalString('title', 1, 256) &&
+      isValidOptionalString('description', 0, 3000) &&
+      isValidOptionalNumber('depth', 0, 15000) &&
+      isValidOptionalNumber('depth_m', 0, 15000) &&
+      isValidOptionalString('formation', 1, 64) &&
+      isValidOptionalString('cause', 0, 2000) &&
+      isValidOptionalString('mitigation', 0, 2000) &&
+      isValidOptionalString('lesson', 0, 2000) &&
+      isValidOptionalString('lessonLearned', 0, 2000) &&
+      isValidOptionalString('lesson_learned', 0, 2000) &&
+      isValidOptionalNumber('nptHours', 0, 10000) &&
+      isValidOptionalNumber('npt_hours', 0, 10000) &&
+      isValidOptionalNumber('mudWeight', 0, 30) &&
+      isValidOptionalNumber('mud_weight_ppg', 0, 30) &&
+      isValidOptionalString('date', 1, 32) &&
+      isValidOptionalString('event_date', 1, 32) &&
+      isValidOptionalString('keyMetric', 0, 64) &&
+      isValidOptionalString('key_metric', 0, 64) &&
+      isValidOptionalMetric('keyMetricValue') &&
+      isValidOptionalMetric('key_metric_value') &&
+      isValidOptionalBool('acknowledged') &&
+      isValidOptionalDate('timestamp') &&
+      isValidOptionalDate('updatedAt');
+    }
+
+    function isValidAlert(data) {
+      return data.keys().hasOnly([
+        'id', 'wellId', 'wellCode', 'wellName', 'field', 'type', 'severity',
+        'title', 'description', 'depth', 'formation', 'cause', 'mitigation',
+        'lesson', 'nptHours', 'mudWeight', 'date', 'acknowledged', 'acknowledgedAt',
+        'operatorNote', 'timestamp', 'updatedAt', 'source', 'status'
+      ]) &&
+      isValidOptionalString('id', 1, 64) &&
+      isValidOptionalString('wellId', 1, 64) &&
+      isValidOptionalString('wellCode', 1, 32) &&
+      isValidOptionalString('wellName', 1, 64) &&
+      isValidOptionalString('field', 1, 64) &&
+      isValidOptionalString('type', 1, 64) &&
+      isValidOptionalString('severity', 1, 32) &&
+      isValidOptionalString('title', 1, 256) &&
+      isValidOptionalString('description', 0, 3000) &&
+      isValidOptionalNumber('depth', 0, 15000) &&
+      isValidOptionalString('formation', 1, 64) &&
+      isValidOptionalString('cause', 0, 2000) &&
+      isValidOptionalString('mitigation', 0, 2000) &&
+      isValidOptionalString('lesson', 0, 2000) &&
+      isValidOptionalNumber('nptHours', 0, 10000) &&
+      isValidOptionalNumber('mudWeight', 0, 30) &&
+      isValidOptionalString('date', 1, 32) &&
+      isValidOptionalBool('acknowledged') &&
+      isValidOptionalDate('acknowledgedAt') &&
+      isValidOptionalString('operatorNote', 0, 1000) &&
+      isValidOptionalDate('timestamp') &&
+      isValidOptionalDate('updatedAt') &&
+      isValidOptionalString('source', 0, 64) &&
+      isValidOptionalString('status', 0, 32);
+    }
+
+    function isValidDocument(data) {
+      return data.keys().hasOnly([
+        'id', 'file', 'type', 'well', 'field', 'status', 'uploadDate',
+        'rawText', 'entities', 'confidence', 'approvedBy', 'approvedAt',
+        'createdAt', 'updatedAt', 'extractedData', 'notes'
+      ]) &&
+      isValidOptionalString('id', 1, 64) &&
+      isValidOptionalString('file', 1, 256) &&
+      isValidOptionalString('type', 1, 32) &&
+      isValidOptionalString('well', 1, 64) &&
+      isValidOptionalString('field', 1, 64) &&
+      isValidOptionalString('status', 1, 32) &&
+      isValidOptionalString('uploadDate', 1, 32) &&
+      isValidOptionalString('rawText', 0, 500000) &&
+      isValidOptionalMap('entities') &&
+      isValidOptionalNumber('confidence', 0, 100) &&
+      isValidOptionalString('approvedBy', 0, 100) &&
+      isValidOptionalDate('approvedAt') &&
+      isValidOptionalDate('createdAt') &&
+      isValidOptionalDate('updatedAt') &&
+      isValidOptionalMap('extractedData') &&
+      isValidOptionalString('notes', 0, 2000);
+    }
+
+    function isValidWellPlan(data) {
+      return data.keys().hasOnly([
+        'id', 'wellName', 'lat', 'lng', 'targetFormation', 'plannedDepthM',
+        'wellType', 'profile', 'basin', 'riskScore', 'riskRating',
+        'nearestOffsets', 'collisionWarnings', 'depletionWarnings',
+        'stratigraphy', 'casingProgram', 'mudProgram', 'createdAt',
+        'updatedAt', 'status', 'author', 'notes'
+      ]) &&
+      isValidOptionalString('id', 1, 64) &&
+      isValidOptionalString('wellName', 1, 128) &&
+      isValidOptionalNumber('lat', -90, 90) &&
+      isValidOptionalNumber('lng', -180, 180) &&
+      isValidOptionalString('targetFormation', 1, 64) &&
+      isValidOptionalNumber('plannedDepthM', 0, 15000) &&
+      isValidOptionalString('wellType', 1, 64) &&
+      isValidOptionalString('profile', 1, 64) &&
+      isValidOptionalString('basin', 1, 64) &&
+      isValidOptionalNumber('riskScore', 0, 10) &&
+      isValidOptionalString('riskRating', 1, 32) &&
+      isValidOptionalList('nearestOffsets', 50) &&
+      isValidOptionalList('collisionWarnings', 50) &&
+      isValidOptionalList('depletionWarnings', 50) &&
+      isValidOptionalList('stratigraphy', 50) &&
+      isValidOptionalList('casingProgram', 30) &&
+      isValidOptionalList('mudProgram', 30) &&
+      isValidOptionalDate('createdAt') &&
+      isValidOptionalDate('updatedAt') &&
+      isValidOptionalString('status', 1, 32) &&
+      isValidOptionalString('author', 0, 128) &&
+      isValidOptionalString('notes', 0, 2000);
+    }
+
+    function isValidKnowledgeEntry(data) {
+      return data.keys().hasOnly([
+        'id', 'title', 'category', 'formation', 'topic', 'content', 'summary',
+        'tags', 'source', 'wellId', 'author', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidOptionalString('id', 1, 64) &&
+      isValidOptionalString('title', 1, 256) &&
+      isValidOptionalString('category', 1, 64) &&
+      isValidOptionalString('formation', 1, 64) &&
+      isValidOptionalString('topic', 1, 128) &&
+      isValidOptionalString('content', 0, 50000) &&
+      isValidOptionalString('summary', 0, 5000) &&
+      isValidOptionalList('tags', 30) &&
+      isValidOptionalString('source', 0, 128) &&
+      isValidOptionalString('wellId', 0, 64) &&
+      isValidOptionalString('author', 0, 128) &&
+      isValidOptionalDate('createdAt') &&
+      isValidOptionalDate('updatedAt');
+    }
+
+    function isValidTelemetryLog(data) {
+      return data.keys().hasOnly([
+        'id', 'wellId', 'timestamp', 'bitDepth', 'rop', 'wob', 'rpm', 'torque',
+        'spp', 'mudWeight', 'ecd', 'totalGas', 'flowIn', 'flowOut', 'pitVolume',
+        'activeFormation', 'anomalies', 'lookAheadAlert', 'createdAt'
+      ]) &&
+      isValidOptionalString('id', 1, 64) &&
+      isValidOptionalString('wellId', 1, 64) &&
+      isValidOptionalDate('timestamp') &&
+      isValidOptionalNumber('bitDepth', 0, 15000) &&
+      isValidOptionalNumber('rop', 0, 500) &&
+      isValidOptionalNumber('wob', 0, 500) &&
+      isValidOptionalNumber('rpm', 0, 1000) &&
+      isValidOptionalNumber('torque', 0, 500) &&
+      isValidOptionalNumber('spp', 0, 20000) &&
+      isValidOptionalNumber('mudWeight', 0, 30) &&
+      isValidOptionalNumber('ecd', 0, 30) &&
+      isValidOptionalNumber('totalGas', 0, 1000) &&
+      isValidOptionalNumber('flowIn', 0, 10000) &&
+      isValidOptionalNumber('flowOut', 0, 10000) &&
+      isValidOptionalNumber('pitVolume', 0, 10000) &&
+      isValidOptionalString('activeFormation', 1, 64) &&
+      isValidOptionalList('anomalies', 50) &&
+      isValidOptionalMap('lookAheadAlert') &&
+      isValidOptionalDate('createdAt');
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasOnly([
+        'telemetryRate', 'units', 'audioAlert', 'mapTheme', 'autoScan',
+        'updatedAt', 'operatorId', 'theme'
+      ]) &&
+      isValidOptionalNumber('telemetryRate', 0.1, 60.0) &&
+      isValidOptionalString('units', 1, 32) &&
+      isValidOptionalBool('audioAlert') &&
+      isValidOptionalString('mapTheme', 1, 32) &&
+      isValidOptionalBool('autoScan') &&
+      isValidOptionalDate('updatedAt') &&
+      isValidOptionalString('operatorId', 0, 64) &&
+      isValidOptionalString('theme', 0, 32);
+    }
+
+    function isValidSystemHealth(data) {
+      return data.keys().hasOnly([
+        'status', 'timestamp', 'platform', 'service', 'uptime', 'updatedAt'
+      ]) &&
+      isValidOptionalString('status', 1, 64) &&
+      isValidOptionalDate('timestamp') &&
+      isValidOptionalString('platform', 1, 64) &&
+      isValidOptionalString('service', 1, 64) &&
+      isValidOptionalNumber('uptime', 0, 1000000000) &&
+      isValidOptionalDate('updatedAt');
+    }
+
+    // ===============================================================
+    // Root Default Deny
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Wells: Upper Assam Wells Catalog & Live Telemetry
+    match /wells/{wellId} {
+      allow read: if true;
+      allow create: if isValidWell(request.resource.data);
+      allow update: if isValidWell(request.resource.data);
+    }
+
+    // 2. Drilling Events: Historical Oil India Drilling Events
+    match /drilling_events/{eventId} {
+      allow read: if true;
+      allow create: if isValidDrillingEvent(request.resource.data);
+      allow update: if isValidDrillingEvent(request.resource.data);
+    }
+
+    // 3. Alerts: Hazard Warnings & Operational Alerts
+    match /alerts/{alertId} {
+      allow read: if true;
+      allow create: if isValidAlert(request.resource.data);
+      allow update: if isValidAlert(request.resource.data);
+    }
+
+    // 4. Documents: Ingested DDR & WCR Reports
+    match /documents/{docId} {
+      allow read: if true;
+      allow create: if isValidDocument(request.resource.data);
+      allow update: if isValidDocument(request.resource.data);
+    }
+
+    // 5. Well Plans: Pre-Spud Well Planning Projects
+    match /well_plans/{planId} {
+      allow read: if true;
+      allow create: if isValidWellPlan(request.resource.data);
+      allow update: if isValidWellPlan(request.resource.data);
+      allow delete: if true;
+    }
+
+    // Support 'plans' collection alias used by firestoreService.js
+    match /plans/{planId} {
+      allow read: if true;
+      allow create: if isValidWellPlan(request.resource.data);
+      allow update: if isValidWellPlan(request.resource.data);
+      allow delete: if true;
+    }
+
+    // 6. Knowledge Entries: Drilling Best Practices & Incident Case Studies
+    match /knowledge_entries/{entryId} {
+      allow read: if true;
+      allow create: if isValidKnowledgeEntry(request.resource.data);
+      allow update: if isValidKnowledgeEntry(request.resource.data);
+    }
+
+    // 7. Telemetry Logs: Streaming Sensor Logs from eRTMAC Monitor
+    match /telemetry_logs/{logId} {
+      allow read: if true;
+      allow create: if isValidTelemetryLog(request.resource.data);
+      allow update: if isValidTelemetryLog(request.resource.data);
+    }
+
+    // 8. Settings: Control Room User Preferences
+    match /settings/{settingId} {
+      allow read: if true;
+      allow create: if isValidSettings(request.resource.data);
+      allow update: if isValidSettings(request.resource.data);
+    }
+
+    // 9. System Health: Health Check Pings
+    match /system_health/{healthId} {
+      allow read: if true;
+      allow create: if isValidSystemHealth(request.resource.data);
+      allow update: if isValidSystemHealth(request.resource.data);
+    }
+  }
+}

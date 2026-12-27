@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NWIS — Nearby Well Intelligence System</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="css/leaflet.css">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="app-layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-logo" id="brand-logo-btn" title="Nearby Well Intelligence System">
+        <div class="brand-icon-box">
+          <img src="assets/logo.svg" alt="NWIS Logo" class="brand-logo-img">
+        </div>
+        <div class="brand-text-wrapper">
+          <span class="brand-text">NWIS</span>
+          <span class="brand-subtext">Nearby Well Intelligence</span>
+        </div>
+      </div>
+    </div>
+    
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">MAIN</div>
+      <a href="#home" class="nav-item active" data-page="home">
+        <i data-lucide="layout-dashboard"></i>
+        <span class="nav-text">Dashboard</span>
+      </a>
+      <a href="#live-well" class="nav-item" data-page="live-well">
+        <i data-lucide="activity"></i>
+        <span class="nav-text">Live Well Monitor</span>
+      </a>
+      <a href="#alerts" class="nav-item" data-page="alerts">
+        <i data-lucide="bell-ring"></i>
+        <span class="nav-text">Alerts</span>
+        <span class="nav-badge">5</span>
+      </a>
+      
+      <div class="nav-section-label">ANALYTICS</div>
+      <a href="#nearby-wells" class="nav-item" data-page="nearby-wells">
+        <i data-lucide="map-pin"></i>
+        <span class="nav-text">Nearby Wells Map</span>
+      </a>
+      <a href="#well-comparison" class="nav-item" data-page="well-comparison">
+        <i data-lucide="columns-2"></i>
+        <span class="nav-text">Well Comparison</span>
+      </a>
+      
+      <div class="nav-section-label">MANAGEMENT</div>
+      <a href="#ask-search" class="nav-item" data-page="ask-search">
+        <i data-lucide="search"></i>
+        <span class="nav-text">Ask & Search</span>
+      </a>
+      <a href="#documents" class="nav-item" data-page="documents">
+        <i data-lucide="file-text"></i>
+        <span class="nav-text">Documents</span>
+      </a>
+      
+      <div class="nav-section-label">WORKSPACE</div>
+      <a href="#well-planning" class="nav-item" data-page="well-planning">
+        <i data-lucide="clipboard-list"></i>
+        <span class="nav-text">Well Planning</span>
+      </a>
+    </nav>
+
+    <!-- Firebase-Style Bottom Footer with Collapse Arrow -->
+    <div class="sidebar-footer" id="sidebar-footer">
+      <button class="sidebar-collapse-arrow-btn" id="sidebar-collapse-btn" title="Collapse sidebar" aria-label="Collapse sidebar">
+        <i data-lucide="chevron-left"></i>
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <!-- Chunk 1: Clean Generic Search (Home Screen only) -->
+        <div class="topbar-chunk search-chunk" id="topbar-search-chunk">
+          <i data-lucide="search"></i>
+          <input type="text" id="global-search" placeholder="Search..." autocomplete="off">
+        </div>
+        <!-- Breadcrumb / Active Screen Chip (Shown on other pages) -->
+        <div class="topbar-chunk breadcrumb-chunk" id="topbar-breadcrumb-chunk" style="display:none;">
+          <i data-lucide="compass" style="width: 14px; height: 14px; color: #3B82F6;"></i>
+          <span id="topbar-page-label">Dashboard</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <!-- Chunk 2: Well Selector Dropdown -->
+        <div class="topbar-chunk well-chunk">
+          <i data-lucide="layers" style="width: 14px; height: 14px; color: #3B82F6;"></i>
+          <select id="active-well-select">
+            <option value="NHK-121">NHK-121 (Drilling)</option>
+            <option value="NHK-117">NHK-117 (Completed)</option>
+            <option value="NHK-113">NHK-113 (Drilling)</option>
+            <option value="NHK-111">NHK-111 (Completed)</option>
+            <option value="NHK-108">NHK-108 (Completed)</option>
+            <option value="NHK-105">NHK-105 (Completed)</option>
+            <option value="NHK-102">NHK-102 (Completed)</option>
+            <option value="MRN-40">MRN-40 (Drilling)</option>
+          </select>
+        </div>
+        <!-- Chunk 3: Notification Bell -->
+        <div class="topbar-chunk notif-chunk notification-wrapper">
+          <button class="icon-btn-ghost" id="bell-btn" title="View Alerts">
+            <i data-lucide="bell" style="width: 16px; height: 16px;"></i>
+            <span class="notif-badge">3</span>
+          </button>
+          <!-- Notification dropdown panel -->
+          <div class="notification-panel hidden" id="notif-panel">
+            <div class="notif-header">
+              <h4>Alerts</h4>
+              <a href="#" id="mark-all-read">Mark all read</a>
+            </div>
+            <div class="notif-list">
+              <div class="notif-item">
+                <span class="notif-dot critical"></span>
+                <div class="notif-content">
+                  <p><strong>Mud Loss Risk</strong> — NHK-121 at 2887m</p>
+                  <span class="time">2 min ago</span>
+                </div>
+              </div>
+              <div class="notif-item">
+                <span class="notif-dot high"></span>
+                <div class="notif-content">
+                  <p><strong>Kick Warning</strong> — Abnormal pressure</p>
+                  <span class="time">15 min ago</span>
+                </div>
+              </div>
+              <div class="notif-item">
+                <span class="notif-dot medium"></span>
+                <div class="notif-content">
+                  <p><strong>Stuck Pipe Watch</strong> — Clay zone</p>
+                  <span class="time">1 hr ago</span>
+                </div>
+              </div>
+            </div>
+            <div class="notif-footer"><a href="#alerts">View All Alerts →</a></div>
+          </div>
+        </div>
+        <!-- Chunk 4: Create Report Button -->
+        <button class="btn btn-primary btn-sm topbar-btn-chunk" id="create-report-btn">
+          <i data-lucide="plus" style="width: 15px; height: 15px;"></i>
+          <span>Create Report</span>
+        </button>
+      </div>
+    </header>
+    
+    <div id="page-content" class="page-content">
+      <div class="loading-spinner">
+        <div class="spinner"></div>
+        <p>Initializing NWIS...</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- External Libraries (Local Bundles for Instantaneous Load) -->
+  <!-- Leaflet JS -->
+  <script src="js/libs/leaflet.js"></script>
+  <!-- Chart.js -->
+  <script src="js/libs/chart.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="js/libs/lucide.min.js"></script>
+
+  <!-- Client-side Document Extractors (JSZip for DOCX, PDF.js for PDF, Tesseract.js for OCR) -->
+  <script src="js/libs/jszip.min.js"></script>
+  <script src="js/libs/pdf.min.js"></script>
+  <script src="js/libs/tesseract.min.js"></script>
+  
+  <!-- Firebase SDK (Local Bundles) -->
+  <script src="js/libs/firebase-app-compat.js"></script>
+  <script src="js/libs/firebase-firestore-compat.js"></script>
+  <script src="js/libs/firebase-auth-compat.js"></script>
+
+
+  <!-- Optional Local Firebase Config (gitignored; copy from config.example.js) -->
+  <script src="js/firebase/config.js" onerror="window.NWIS_FIREBASE_CONFIG = null;"></script>
+
+  <!-- Initialize Firebase (gracefully falls back to local/offline mode if unconfigured) -->
+  <script>
+    (function() {
+      const cfg = window.NWIS_FIREBASE_CONFIG;
+      const isConfigured = cfg && cfg.apiKey && !String(cfg.apiKey).startsWith('YOUR_');
+      if (isConfigured && window.firebase) {
+        try {
+          if (!firebase.apps.length) {
+            firebase.initializeApp(cfg);
+          }
+          window.db = firebase.firestore();
+        } catch (err) {
+          console.warn('NWIS: Firebase initialization skipped (running in local mode):', err.message);
+          window.db = null;
+        }
+      } else {
+        window.db = null;
+        console.info('NWIS: Running in local/offline mode (no js/firebase/config.js found).');
+      }
+      window.NWIS_Pages = window.NWIS_Pages || {};
+    })();
+  </script>
+
+  <!-- Real Oil India Datasets (20 Wells, 148 Formations, 80 Casings, 84 Events) -->
+  <script src="js/data/oilIndiaData.js"></script>
+
+  <!-- Algorithmic Engines (Spatial, ML Risk, Planning, eRTMAC, Search, NLP) -->
+  <script src="js/algorithms/spatialEngine.js"></script>
+  <script src="js/algorithms/riskEngine.js"></script>
+  <script src="js/algorithms/planningEngine.js"></script>
+  <script src="js/algorithms/ertmacSimulator.js"></script>
+  <script src="js/algorithms/searchEngine.js"></script>
+  <script src="js/algorithms/nlpEngine.js"></script>
+
+  <!-- Cloud Firestore Service -->
+  <script src="js/firebase/firestoreService.js"></script>
+
+  <!-- Page Module Scripts -->
+  <script src="js/pages/home.js"></script>
+  <script src="js/pages/liveWell.js"></script>
+  <script src="js/pages/alerts.js"></script>
+  <script src="js/pages/nearbyWells.js"></script>
+  <script src="js/pages/wellComparison.js"></script>
+  <script src="js/pages/askSearch.js"></script>
+  <script src="js/pages/wellPlanning.js"></script>
+  <script src="js/pages/documents.js"></script>
+  
+  <!-- Main App Script (Router, State, Interactions) -->
+  <script src="js/app.js"></script>
+  
+  <!-- Initialize Lucide Icons -->
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      if (window.lucide) {
+        try { lucide.createIcons(); } catch(e) {}
+      }
+    });
+  </script>
+</body>
+</html>

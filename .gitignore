@@ -1,0 +1,27 @@
+# Local Firebase secrets / generated init files (keep out of git)
+js/firebase/config.js
+__/firebase/
+
+# Nested reference/archive directory
+Nwis/
+
+# Logs & temporary debug files
+*.log
+firebase-debug.log
+debug_browser.js
+update_alerts.js
+verify_removed_badges.js
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+
+# Environment / Node
+.env
+.env.*
+node_modules/
+dist/
+build/
